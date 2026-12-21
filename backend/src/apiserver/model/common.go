@@ -82,6 +82,7 @@ func AllModels() []any {
 		&PipelineVersion{},
 		&PipelineTag{},
 		&PipelineVersionTag{},
+		&PipelineSharedNamespace{},
 		&Job{},
 		&RecurringRunState{},
 		&RecurringRunAdoption{},
