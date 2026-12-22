@@ -56,6 +56,8 @@ import { convertYamlToV2PipelineSpec } from 'src/lib/v2/WorkflowUtils';
 import { classes, stylesheet } from 'typestyle';
 import { PageProps } from './Page';
 import PipelinesDialogV2 from 'src/components/PipelinesDialogV2';
+import { getPipelineAccess, SharedFromChip } from 'src/components/PipelineSharing';
+import { BuildInfoContext } from 'src/lib/BuildInfo';
 import { V2RecurringRun, RecurringRunMode } from 'src/apisv2/recurringrun';
 import ResourceSelector from 'src/pages/ResourceSelector';
 import {
@@ -237,6 +239,7 @@ function getDefaultRunName(
 }
 
 function NewRunV2(props: NewRunV2Props) {
+  const buildInfo = React.useContext(BuildInfoContext);
   // List of elements we need to create Pipeline Run.
   const {
     existingRunId,
@@ -532,6 +535,15 @@ function NewRunV2(props: NewRunV2Props) {
             <PipelineSelector
               {...props}
               pipelineName={pipelineName}
+              sharedFrom={
+                getPipelineAccess(
+                  existingPipeline,
+                  props.namespace,
+                  buildInfo?.apiServerMultiUser,
+                ) === 'consumer'
+                  ? existingPipeline?.namespace
+                  : undefined
+              }
               handlePipelineChange={async (updatedPipeline) => {
                 if (updatedPipeline.display_name) {
                   setPipelineName(updatedPipeline.display_name);
@@ -810,6 +822,7 @@ const EXPERIMENT_SELECTOR_COLUMNS = [
 interface PipelineSelectorSpecificProps {
   namespace?: string;
   pipelineName: string | undefined;
+  sharedFrom: string | undefined;
   handlePipelineChange: (pipeline: V2Pipeline) => void;
 }
 type PipelineSelectorProps = PageProps & PipelineSelectorSpecificProps;
@@ -830,6 +843,7 @@ function PipelineSelector(props: PipelineSelectorProps) {
             classes: { disabled: css.nonEditableInput },
             endAdornment: (
               <InputAdornment position='end'>
+                {props.sharedFrom && <SharedFromChip namespace={props.sharedFrom} />}
                 <Button
                   color='secondary'
                   id='choosePipelineBtn'
@@ -858,6 +872,7 @@ function PipelineSelector(props: PipelineSelectorProps) {
         }}
         namespace={props.namespace}
         pipelineSelectorColumns={PIPELINE_SELECTOR_COLUMNS}
+        includeSharedPipelines={true}
         // TODO(jlyaoyuli): enable pipeline upload function in the selector dialog
       ></PipelinesDialogV2>
     </>

@@ -35,6 +35,7 @@ import {
 import { V2Run, V2RuntimeState } from 'src/apisv2/run';
 import { V2RecurringRun, RecurringRunMode } from 'src/apisv2/recurringrun';
 import { QUERY_PARAMS, RoutePage } from 'src/components/Router';
+import { BuildInfoContext } from 'src/lib/BuildInfo';
 import { Apis } from 'src/lib/Apis';
 import { convertYamlToV2PipelineSpec } from 'src/lib/v2/WorkflowUtils';
 import NewRunV2 from 'src/pages/NewRunV2';
@@ -220,7 +221,10 @@ describe('NewRunV2', () => {
   const updateSnackbarSpy = vi.fn();
   const updateToolbarSpy = vi.fn();
 
-  function buildNewRunV2Element(overrides: Partial<ComponentProps<typeof NewRunV2>> = {}) {
+  function buildNewRunV2Element(
+    overrides: Partial<ComponentProps<typeof NewRunV2>> = {},
+    multiUser = false,
+  ) {
     const props: ComponentProps<typeof NewRunV2> = {
       ...generatePropsNewRun(),
       existingRunId: null,
@@ -237,7 +241,9 @@ describe('NewRunV2', () => {
     };
     return (
       <CommonTestWrapper>
-        <NewRunV2 {...props} />
+        <BuildInfoContext.Provider value={{ apiServerMultiUser: multiUser }}>
+          <NewRunV2 {...props} />
+        </BuildInfoContext.Provider>
       </CommonTestWrapper>
     );
   }
@@ -349,6 +355,29 @@ describe('NewRunV2', () => {
     await screen.findByDisplayValue(ORIGINAL_TEST_PIPELINE_VERSION_NAME);
     await screen.findByDisplayValue((content, _) =>
       content.startsWith(`Run of ${ORIGINAL_TEST_PIPELINE_VERSION_NAME}`),
+    );
+  });
+
+  it('shows the owner only for pipelines shared into the namespace', async () => {
+    const sharedPipeline = { ...ORIGINAL_TEST_PIPELINE, namespace: 'owner-ns' };
+    const { rerender } = render(
+      buildNewRunV2Element(
+        {
+          namespace: 'owner-ns',
+          existingPipeline: sharedPipeline,
+        },
+        true,
+      ),
+    );
+    await screen.findByDisplayValue(ORIGINAL_TEST_PIPELINE_NAME);
+    expect(screen.queryByTestId('shared-from-indicator')).toBeNull();
+
+    const consumer = { namespace: 'consumer-ns', existingPipeline: sharedPipeline };
+    rerender(buildNewRunV2Element(consumer, false));
+    expect(screen.queryByTestId('shared-from-indicator')).toBeNull();
+    rerender(buildNewRunV2Element(consumer, true));
+    expect(await screen.findByTestId('shared-from-indicator')).toHaveTextContent(
+      'Shared from owner-ns',
     );
   });
 
