@@ -56,7 +56,8 @@ import { convertYamlToV2PipelineSpec } from 'src/lib/v2/WorkflowUtils';
 import { classes, stylesheet } from 'typestyle';
 import { PageProps } from './Page';
 import PipelinesDialogV2 from 'src/components/PipelinesDialogV2';
-import { getSharedFromNamespace, SharedFromChip } from 'src/components/PipelineSharing';
+import { getPipelineAccess, SharedFromChip } from 'src/components/PipelineSharing';
+import { BuildInfoContext } from 'src/lib/BuildInfo';
 import { V2RecurringRun, RecurringRunMode } from 'src/apisv2/recurringrun';
 import ResourceSelector from 'src/pages/ResourceSelector';
 import {
@@ -238,6 +239,7 @@ function getDefaultRunName(
 }
 
 function NewRunV2(props: NewRunV2Props) {
+  const buildInfo = React.useContext(BuildInfoContext);
   // List of elements we need to create Pipeline Run.
   const {
     existingRunId,
@@ -533,7 +535,15 @@ function NewRunV2(props: NewRunV2Props) {
             <PipelineSelector
               {...props}
               pipelineName={pipelineName}
-              sharedFrom={getSharedFromNamespace(existingPipeline, props.namespace)}
+              sharedFrom={
+                getPipelineAccess(
+                  existingPipeline,
+                  props.namespace,
+                  buildInfo?.apiServerMultiUser,
+                ) === 'consumer'
+                  ? existingPipeline?.namespace
+                  : undefined
+              }
               handlePipelineChange={async (updatedPipeline) => {
                 if (updatedPipeline.display_name) {
                   setPipelineName(updatedPipeline.display_name);
